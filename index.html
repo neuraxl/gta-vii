@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GTA VII — Québec • Montréal</title>
+<meta name="description" content="Jeu 3D style GTA : explore Québec et Montréal avec l'avatar de Roger, du Château Frontenac au Mont Royal. Contrôles tactiles (joystick + croix) et clavier.">
+<style>
+:root{--ink:#eaf2f8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif;color:var(--ink);background:#87bfe8}
+#game{position:fixed;inset:0}canvas{display:block}
+#brand{position:fixed;z-index:5;left:12px;top:12px;padding:8px 14px;border-radius:999px;background:rgba(16,32,48,.55);border:1px solid rgba(255,255,255,.35);font-weight:1000;font-size:clamp(13px,2vw,17px);letter-spacing:.4px;backdrop-filter:blur(6px);pointer-events:none}
+#brand small{display:block;font-size:9px;letter-spacing:2.5px;font-weight:800;color:#bcd7ea}
+#zone{position:fixed;z-index:6;top:14px;left:50%;transform:translate(-50%,-8px);padding:9px 20px;border-radius:999px;background:rgba(16,32,48,.65);border:1px solid rgba(255,255,255,.4);font-size:17px;font-weight:1000;opacity:0;transition:.35s;pointer-events:none;backdrop-filter:blur(6px)}
+#zone.show{opacity:1;transform:translate(-50%,0)}
+#interact{position:fixed;z-index:6;bottom:76px;left:50%;transform:translateX(-50%);display:none;border:0;border-radius:999px;padding:14px 24px;background:#ffcf50;color:#503b0a;font-size:16px;font-weight:1000;box-shadow:0 8px 0 #d79e2b;cursor:pointer;font-family:inherit}
+#interact.show{display:block}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:30}
+#fade.on{opacity:1}
+#sound{position:fixed;right:15px;bottom:15px;z-index:8;border-radius:50%;width:46px;height:46px;padding:0;font-size:20px;background:rgba(16,32,48,.55);border:1px solid rgba(255,255,255,.35);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
+#skip{position:fixed;z-index:31;right:14px;bottom:72px;padding:8px 14px;border-radius:999px;background:rgba(16,32,48,.55);color:#eaf2f8;border:1px solid rgba(255,255,255,.35);font:inherit;font-size:12px;font-weight:800;display:none;cursor:pointer;backdrop-filter:blur(6px)}
+#skip.show{display:block}
+#controls{position:fixed;z-index:4;bottom:14px;left:50%;transform:translateX(-50%);padding:7px 14px;border-radius:999px;background:rgba(16,32,48,.5);color:#eaf2f8;text-align:center;font-size:11px;font-weight:800;max-width:92vw;white-space:nowrap;backdrop-filter:blur(6px);pointer-events:none}
+#joy{position:fixed;z-index:7;left:18px;bottom:88px;width:124px;height:124px;border-radius:50%;background:rgba(255,250,239,.35);border:2px solid rgba(255,255,255,.75);box-shadow:0 10px 26px #17334a30;display:none;touch-action:none;backdrop-filter:blur(4px)}
+#joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;background:rgba(30,155,145,.92);border:3px solid #fff;box-shadow:0 6px 14px #17334a40;transform:translate(-50%,-50%);pointer-events:none}
+#controls .touch{display:none}
+#dpad{position:fixed;z-index:7;right:16px;bottom:148px;display:none;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px;touch-action:none}
+#dpad .dbtn{border-radius:50%;background:rgba(255,250,239,.88);border:2px solid #fff;color:#1e7a72;font-size:20px;font-weight:1000;box-shadow:0 6px 14px #17334a30;display:grid;place-items:center;padding:0;touch-action:none;-webkit-user-select:none;user-select:none}
+#dpad .dbtn.on{background:#ffcf50;color:#503b0a}
+#dpad .up{grid-column:2;grid-row:1}#dpad .left{grid-column:1;grid-row:2}#dpad .right{grid-column:3;grid-row:2}#dpad .down{grid-column:2;grid-row:3}
+#dpad .hub{grid-column:2;grid-row:2;border-radius:50%;background:rgba(30,155,145,.35);border:2px solid rgba(255,255,255,.7)}
+@media(pointer:coarse){#joy{display:block}#dpad{display:grid}#controls .kb{display:none}#controls .touch{display:inline}}
+@media(max-width:600px){#controls{font-size:10px}#brand{padding:7px 11px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="brand">GTA VII <small>QUÉBEC • MONTRÉAL</small></div>
+<div id="zone">📍 Québec</div>
+<button id="interact">Entrer</button>
+<button id="sound" title="Activer ou couper la narration">🔊</button>
+<div id="fade"></div>
+<button id="skip">Passer ▸</button>
+<div id="controls"><span class="kb">Déplacement : <b>W A S D</b> ou <b>↑ ↓ ← →</b></span><span class="touch">Déplace-toi avec le <b>joystick</b> ou les <b>flèches</b></span></div>
+<div id="joy" aria-label="Joystick de déplacement"><div id="joyKnob"></div></div>
+<div id="dpad" aria-label="Flèches de direction"><button class="dbtn up" data-k="arrowup" aria-label="Haut">▲</button><button class="dbtn left" data-k="arrowleft" aria-label="Gauche">◀</button><div class="hub"></div><button class="dbtn right" data-k="arrowright" aria-label="Droite">▶</button><button class="dbtn down" data-k="arrowdown" aria-label="Bas">▼</button></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+const mount=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xe9cf9f);scene.fog=new THREE.Fog(0xe9cf9f,55,195);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,400);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffe9c4,0x5d6a52,1.9));
+const sun=new THREE.DirectionalLight(0xffd9a6,2.3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-36;sun.shadow.camera.right=36;sun.shadow.camera.top=36;sun.shadow.camera.bottom=-36;sun.shadow.camera.near=1;sun.shadow.camera.far=90;scene.add(sun);scene.add(sun.target);
+const mat=(color,roughness=.9)=>new THREE.MeshStandardMaterial({color,roughness});
+const grass=mat(0x74b364),asphalt=mat(0x3c4147,.95),lineWhite=mat(0xf5f2e6,.7),wood=mat(0x9b623b),stone=mat(0x9aa0a3),cream=mat(0xffe9bd),white=mat(0xffffff),dark=mat(0x2b3440),leaf=mat(0x398e59),trunk=mat(0x795036),gold=mat(0xffcf4f),copper=mat(0x2f8f76,.6),skin=mat(0xf0c8a0),greyHair=mat(0x8f9092);
+function box(parent,x,y,z,w,h,d,material){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function sphere(parent,x,y,z,r,material){let m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
+function cylinder(parent,x,y,z,r1,r2,h,material,n=10){let m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,n),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
+function cone4(parent,x,y,z,r,h,material){let m=new THREE.Mesh(new THREE.ConeGeometry(r,h,4),material);m.rotation.y=Math.PI/4;m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
+const R=n=>{let x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+// ---------- Terrain et fleuve Saint-Laurent ----------
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(190,150),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
+const water=new THREE.Mesh(new THREE.BoxGeometry(17,.1,150),new THREE.MeshStandardMaterial({color:0x3f8fbf,roughness:.2,metalness:.15}));water.position.set(0,-.03,0);water.receiveShadow=true;scene.add(water);
+box(scene,-9.6,.02,0,1.6,.12,150,mat(0xd9c491));box(scene,9.6,.02,0,1.6,.12,150,mat(0xd9c491)); // berges sablonneuses
+// ---------- Routes ----------
+function roadX(x1,x2,z,w=5.5){let m=box(scene,(x1+x2)/2,.03,z,x2-x1,.05,w,asphalt);box(scene,(x1+x2)/2,.015,z-w/2-.65,x2-x1,.03,1.3,mat(0xb9bdc2));box(scene,(x1+x2)/2,.015,z+w/2+.65,x2-x1,.03,1.3,mat(0xb9bdc2));for(let x=x1+3;x<x2-1;x+=6)box(scene,x,.065,z,2.2,.02,.28,lineWhite);return m}
+function roadZ(z1,z2,x,w=5.5){let m=box(scene,x,.03,(z1+z2)/2,w,.05,z2-z1,asphalt);box(scene,x-w/2-.65,.015,(z1+z2)/2,1.3,.03,z2-z1,mat(0xb9bdc2));box(scene,x+w/2+.65,.015,(z1+z2)/2,1.3,.03,z2-z1,mat(0xb9bdc2));for(let z=z1+3;z<z2-1;z+=6)box(scene,x,.065,z,.28,.02,2.2,lineWhite);return m}
+roadX(-82,82,0,7.5); // autoroute Québec ↔ Montréal
+// pont autoroutier sur le fleuve (z=0)
+box(scene,0,.09,0,21,.07,8.6,mat(0x565d63,.8));box(scene,0,.55,-4.1,21,.5,.25,stone);box(scene,0,.55,4.1,21,.5,.25,stone);
+box(scene,-4,-1.2,-3,1.4,2.6,1.2,stone);box(scene,-4,-1.2,3,1.4,2.6,1.2,stone);box(scene,4,-1.2,-3,1.4,2.6,1.2,stone);box(scene,4,-1.2,3,1.4,2.6,1.2,stone);
+// rues de Québec
+roadZ(-34,20,24);roadZ(-30,26,36);roadZ(-10,32,48);roadX(16,58,-26);roadX(14,62,-6);roadX(20,62,10);roadX(30,64,22);
+// rues de Montréal
+roadZ(-44,26,-24);roadZ(-20,28,-36);roadZ(-14,28,-48);roadZ(-6,22,-58);roadX(-66,-14,-18);roadX(-68,-14,-2);roadX(-66,-14,12);roadX(-62,-14,24);
+roadX(-32,-15,30,5.5);roadX(15,32,30,5.5); // approches du pont Jacques-Cartier
+// pont Jacques-Cartier (z=30) : tablier vert, deux pylônes, câbles
+box(scene,0,.1,30,33,.08,6,mat(0x4a7d6e,.7));box(scene,0,.5,27.2,33,.45,.22,mat(0x3c6a5c,.7));box(scene,0,.5,32.8,33,.45,.22,mat(0x3c6a5c,.7));
+[-6,6].forEach(px=>{box(scene,px,5.5,28.3,1,11,1,mat(0x4a7d6e,.7));box(scene,px,5.5,31.7,1,11,1,mat(0x4a7d6e,.7));box(scene,px,10.6,30,1.1,.8,4.4,mat(0x4a7d6e,.7));box(scene,px,5,30,1.1,.7,4.4,mat(0x4a7d6e,.7));
+ [[-14.5,-1],[14.5,1]].forEach(([ex,s])=>{let len=Math.hypot(ex-px,10.4);let c=box(scene,(px+ex)/2,5.5,28.3,len,.07,.07,white);c.rotation.z=Math.atan2(10.4,(ex-px))*s*s;let c2=box(scene,(px+ex)/2,5.5,31.7,len,.07,.07,white);c2.rotation.z=Math.atan2(10.4,(ex-px))*s*s})});
+// ---------- Falaise et terrasse Dufferin (Québec) ----------
+box(scene,22,.62,-20,18,1.25,30,stone);box(scene,22,1.28,-20,18,.07,30,mat(0x7cbc72)); // plateforme de pierre, dessus gazonné
+box(scene,12.4,.16,-19,1.6,.32,3,stone);box(scene,12.9,.48,-19,1.4,.32,3,stone);box(scene,13.3,.85,-19,1.2,.42,3,stone); // escalier ouest
+box(scene,14.9,1.42,-19,2.4,.12,23,mat(0xb08954)); // promenade en planches
+for(let z=-29.5;z<=-9;z+=3.2){box(scene,13.85,1.85,z,.09,.8,.09,dark)}box(scene,13.85,2.2,-19,.09,.09,21.5,dark); // garde-corps
+function groundY(x,z){return (x>=13&&x<=31&&z>=-35&&z<=-5)?1.25:0}
+// ---------- Château Frontenac ----------
+(function(){let g=new THREE.Group();g.position.set(24.5,1.25,-21);scene.add(g);
+ box(g,0,2.2,0,11,4.4,4.2,mat(0xd8cfc0));box(g,-3.5,1.8,3.4,4,3.6,7,mat(0xd0c6b4));
+ cone4(g,0,5.4,0,4.6,2.2,copper);cone4(g,-3.5,4.6,3.4,3.1,2,copper);
+ box(g,0,6.4,0,3.6,8.6,3.6,mat(0xe0d7c6));cone4(g,0,12.6,0,3.4,4,copper); // tour centrale
+ [[-5,-1.6],[5,-1.6],[-5,1.6],[5,1.6]].forEach(([tx,tz])=>{cylinder(g,tx,5,tz,.75,.85,5.4,mat(0xd8cfc0),10);cone4(g,tx,8.6,tz,1.25,2,copper)});
+ for(let i=-2;i<=2;i++){box(g,i*2,2.6,2.16,.8,1.1,.06,dark);box(g,i*2,6.8,1.86,.7,1,.06,dark)}
+ sphere(g,0,14.9,0,.28,gold)})();
+// ---------- Remparts et Porte Saint-Louis ----------
+(function(){let wall=(x,z,w,d)=>box(scene,x,2.35,z,w,2.2,d,stone);
+ wall(24.5,-30.5,13,1);wall(24.5,-8.5,13,1);wall(30.5,-19.5,1,21); // nord, sud, est (sur la falaise)
+ wall(18.5,-27.5,1,6);wall(18.5,-11,1,5); // ouest, avec ouverture pour la porte
+ box(scene,18.5,3.6,-16.8,1.2,2.4,1.2,stone);box(scene,18.5,3.6,-13.2,1.2,2.4,1.2,stone);box(scene,18.5,5.6,-15,1.3,1.7,5,stone);cone4(scene,18.5,7.1,-15,1.9,1.4,mat(0x6b7178)); // Porte Saint-Louis
+})();
+// ---------- Maisons du Vieux-Québec ----------
+function vieuxHouse(x,z,color,roof,y=0){let g=new THREE.Group();g.position.set(x,y,z);scene.add(g);box(g,0,1.2,0,3.4,2.4,3,mat(color));cone4(g,0,3.3,0,2.9,1.9,mat(roof));box(g,0,.75,1.53,.7,1.5,.1,wood);box(g,-.95,1.5,1.53,.6,.7,.08,cream);box(g,.95,1.5,1.53,.6,.7,.08,cream)}
+vieuxHouse(21.5,-25.5,0xf2e3c2,0xc0392b,1.25);vieuxHouse(28,-26.5,0xe8dcc8,0x2471a3,1.25);vieuxHouse(21.5,-11.5,0xdfe8d8,0x7d3c98,1.25);vieuxHouse(27.5,-10.5,0xf5deb0,0x1e8449,1.25);
+vieuxHouse(30,-1,0xf2e3c2,0xb03a2e);vieuxHouse(42,-12,0xe8dcc8,0x2e6f8e);vieuxHouse(44,4,0xf5deb0,0x935116);
+// ---------- Plaines d'Abraham ----------
+(function(){let p=new THREE.Mesh(new THREE.PlaneGeometry(30,20),mat(0x86c96f));p.rotation.x=-Math.PI/2;p.position.set(45,.0,27);p.receiveShadow=true;scene.add(p);
+ box(scene,45,.04,27,26,.03,2.4,mat(0xd9c491));box(scene,45,.04,27,2.4,.03,17,mat(0xd9c491))})();
+// ---------- Mont Royal et sa croix (Montréal) ----------
+(function(){let hill=new THREE.Mesh(new THREE.ConeGeometry(15,7,24),mat(0x5da85f));hill.position.set(-54,3.5,-32);hill.castShadow=true;hill.receiveShadow=true;scene.add(hill);
+ let crossMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.6,roughness:.4});
+ box(scene,-54,8.6,-32,.28,3.8,.28,crossMat);box(scene,-54,9.4,-32,2,.28,.28,crossMat)})();
+// ---------- Gratte-ciel du centre-ville (Montréal) ----------
+function tower(x,z,w,h,d,color){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(g,0,h/2,0,w,h,d,mat(color,.55));box(g,0,h+.25,0,w+.5,.5,d+.5,dark);for(let f=1;f<Math.floor(h/2.2);f++)for(let cix=-1;cix<=1;cix++)box(g,cix*(w/3.4),f*2.2,d/2+.03,.75,.95,.05,mat(0xbfe3f2,.25))}
+tower(-40,4,6,17,6,0x7f97a8);tower(-47,-6,5.5,12,5.5,0x9db2c0);tower(-33,-8,5,10,5,0x8698a5);tower(-44,14,6,14,6,0x74879a);tower(-30,16,4.5,8,4.5,0xa8bcc8);
+(function(){let g=new THREE.Group();g.position.set(-38,0,-14);scene.add(g);box(g,0,8,0,5.5,16,5.5,mat(0x5f7f95,.5));let cap=box(g,0,16.9,0,5.9,1.6,5.9,mat(0x41627a,.5));cap.rotation.z=.42})(); // tour au toit incliné
+// ---------- Stade olympique et sa tour inclinée ----------
+(function(){let g=new THREE.Group();g.position.set(-21,0,-33);scene.add(g);
+ let base=cylinder(g,0,1.1,0,6.5,7,2.2,mat(0xcfd4d6),20);base.scale.z=.78;
+ let tg=new THREE.Group();tg.position.set(-1.5,1.2,0);tg.rotation.z=-.34;g.add(tg);box(tg,0,6.5,0,1,13,1,mat(0xdde3e6,.6));box(tg,0,13.4,0,2.4,1.2,2.4,mat(0x9fb4c0,.5))})();
+// ---------- Grande Roue du Vieux-Port ----------
+const wheel=new THREE.Group();
+(function(){let g=new THREE.Group();g.position.set(-16.5,0,17);g.rotation.y=.55;scene.add(g);
+ let legL=box(g,-2.6,2.4,0,.35,5.4,.35,dark);legL.rotation.z=.5;let legR=box(g,2.6,2.4,0,.35,5.4,.35,dark);legR.rotation.z=-.5;
+ wheel.position.set(0,5.6,0);g.add(wheel);
+ let rim=new THREE.Mesh(new THREE.TorusGeometry(4.6,.16,10,36),mat(0xe8ecf0,.4));rim.castShadow=true;wheel.add(rim);
+ for(let i=0;i<6;i++){let s=cylinder(wheel,0,0,0,.06,.06,9,mat(0xc8ced4,.4),6);s.rotation.z=i*Math.PI/6}
+ cylinder(wheel,0,0,0,.4,.4,.7,mat(0xc0392b,.5),12).rotation.x=Math.PI/2;
+ for(let i=0;i<10;i++){let a=i/10*Math.PI*2;let cab=box(wheel,Math.cos(a)*4.6,Math.sin(a)*4.6,0,.8,.9,.8,[gold,mat(0xe74c3c),mat(0x3498db),cream,mat(0x2ecc71)][i%5]);cab.castShadow=true}
+})();
+// ---------- Bâtiments urbains, arbres, lampadaires ----------
+const roadLines={qx:[24,36,48],qz:[-26,-6,10,22],mx:[-24,-36,-48,-58],mz:[-18,-2,12,24]};
+function nearRoad(x,z,city){let xs=city==='q'?roadLines.qx:roadLines.mx,zs=city==='q'?roadLines.qz:roadLines.mz;return xs.some(rx=>Math.abs(x-rx)<5)||zs.some(rz=>Math.abs(z-rz)<5)}
+function building(x,z,city,i){let tall=city==='m'&&R(i*3)>.45;let h=tall?10+R(i)*9:3.5+R(i*7)*3.4;let w=3.6+R(i*11)*1.8,d=3.6+R(i*13)*1.8;let colors=city==='q'?[0xe6d7bd,0xdcc7a8,0xcdbfa5,0xbfcbd2]:[0x93a7b5,0x7e939f,0xa9bcc7,0x8b9aa8];let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(g,0,h/2,0,w,h,d,mat(colors[i%4],.8));if(city==='q'){cone4(g,0,h+1,0,Math.max(w,d)*.78,2,[0xc85d49,0x4d8c83,0x7964a6,0xb76d42][i%4])}else{box(g,0,h+.2,0,w+.4,.4,d+.4,dark)}}
+let bi=0;
+for(let gx=18;gx<=62;gx+=8.5)for(let gz=-32;gz<=30;gz+=8.5){if(nearRoad(gx,gz,'q'))continue;if(gx>=13&&gx<=32&&gz>=-36&&gz<=-4)continue;if(Math.hypot(gx-45,gz-27)<13)continue;if(R(bi*3.1)>.16)building(gx+R(bi)*2-1,gz+R(bi*7)*2-1,'q',bi);bi++}
+for(let gx=-64;gx<=-18;gx+=8.5)for(let gz=-22;gz<=26;gz+=8.5){if(nearRoad(gx,gz,'m'))continue;if(Math.hypot(gx+54,gz+32)<16)continue;if(Math.hypot(gx+21,gz+33)<9)continue;if(Math.hypot(gx+16.5,gz-17)<7.5)continue;if(R(bi*3.1)>.18)building(gx+R(bi)*2-1,gz+R(bi*7)*2-1,'m',bi);bi++}
+function tree(x,z,s=1,y=0){let g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s);scene.add(g);cylinder(g,0,.8,0,.2,.28,1.6,trunk);sphere(g,0,1.9,0,.95,leaf);sphere(g,-.48,1.65,.1,.58,mat(0x4da667));sphere(g,.45,2.1,-.1,.58,mat(0x2f8050))}
+for(let i=0;i<26;i++){let a=i*2.4,r=6+(i%4)*2.2;tree(45+Math.cos(a)*r,27+Math.sin(a)*r*.62,.8+(i%3)*.18)} // plaines d'Abraham
+for(let i=0;i<14;i++){tree(-54+Math.cos(i*1.7)*10, -32+Math.sin(i*1.7)*6,.8+(i%3)*.2,2.2)} // flancs du Mont Royal
+[[28,16],[52,-16],[58,16],[-28,-26],[-62,6],[-62,-12],[14,34],[56,34],[-14,-38],[30,38]].forEach(([x,z],i)=>tree(x,z,.9+(i%3)*.15));
+function lamp(x,z){cylinder(scene,x,1.5,z,.06,.08,3,dark,6);sphere(scene,x,3.1,z,.17,new THREE.MeshStandardMaterial({color:0xfff3b0,emissive:0xffedb5,emissiveIntensity:.7}))}
+for(let x=-72;x<=72;x+=16){lamp(x,-4.6);lamp(x,4.6)}
+[[20,-2],[56,-2],[-20,8],[-52,8],[32,26],[44,-22],[-32,-14],[-44,20]].forEach(([x,z])=>lamp(x,z));
+// ---------- Effets 5D cosmoréalistes (dans les décors seulement) ----------
+const halos=[];
+function halo(x,y,z,r,color,op){let m=new THREE.Mesh(new THREE.SphereGeometry(r,20,14),new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));m.position.set(x,y,z);scene.add(m);halos.push({m,op,ph:r});return m}
+halo(24.5,15.2,-21,3.6,0xffd98a,.13); // halo doré du Château Frontenac
+(function(){let ring=new THREE.Mesh(new THREE.TorusGeometry(3.9,.07,8,44),new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false}));ring.position.set(24.5,15.2,-21);ring.rotation.x=1.1;scene.add(ring);halos.push({m:ring,op:.22,ph:1})})();
+halo(-54,9.4,-32,2.8,0xfff2c8,.16); // la croix du Mont Royal rayonne
+(function(){let g=new THREE.Group();g.position.set(0,58,-14);g.rotation.x=1.15;scene.add(g); // iris cosmique discret dans le ciel
+ let r1=new THREE.Mesh(new THREE.TorusGeometry(24,.5,8,64),new THREE.MeshBasicMaterial({color:0xbfd9ff,transparent:true,opacity:.055,blending:THREE.AdditiveBlending,depthWrite:false}));g.add(r1);
+ let r2=new THREE.Mesh(new THREE.TorusGeometry(15,.35,8,48),new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:.05,blending:THREE.AdditiveBlending,depthWrite:false}));g.add(r2);
+ let pupil=new THREE.Mesh(new THREE.SphereGeometry(5,16,12),new THREE.MeshBasicMaterial({color:0x9fc2ff,transparent:true,opacity:.045,blending:THREE.AdditiveBlending,depthWrite:false}));g.add(pupil);halos.push({m:r1,op:.055,ph:2})})();
+const sparkles=[];for(let i=0;i<42;i++){let sm=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6),new THREE.MeshBasicMaterial({color:0xcfeaff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));sm.position.set(-7+R(i*3)*14,.12,-68+R(i*7)*136);scene.add(sm);sparkles.push({m:sm,ph:i*1.7})} // scintillements d'énergie sur le fleuve
+const trails=[];[-3.55,3.55].forEach(tz=>{let tm=new THREE.Mesh(new THREE.BoxGeometry(150,.06,.3),new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));tm.position.set(0,.16,tz);scene.add(tm);trails.push(tm)}); // traînées de lumière de l'autoroute (transition)
+// ---------- Fabriques : voiture, personnage, enseigne ----------
+function makeCar(color){let g=new THREE.Group();box(g,0,.48,0,2.3,.55,1.15,mat(color,.5));box(g,-.12,.98,0,1.25,.5,1.02,mat(0x33424f,.3));[[-.8,-.6],[.8,-.6],[-.8,.6],[.8,.6]].forEach(([wx,wz])=>{let w=cylinder(g,wx,.3,wz,.3,.3,.2,mat(0x17191c,.9),12);w.rotation.x=Math.PI/2});sphere(g,-1.16,.55,-.35,.07,mat(0xfff3b0,.3));sphere(g,-1.16,.55,.35,.07,mat(0xfff3b0,.3));return g}
+function makeCharger(){let g=new THREE.Group();let yel=mat(0xffc61a,.35);yel.metalness=.3;box(g,0,.45,0,2.7,.5,1.28,yel);box(g,.5,.72,0,.95,.06,.56,mat(0x14161a,.5));box(g,-.25,1.08,0,1.3,.05,.56,mat(0x14161a,.5));box(g,-1.05,.72,0,.55,.06,.56,mat(0x14161a,.5));box(g,-.25,.85,0,1.3,.42,1.12,mat(0x1d2733,.25));box(g,.55,.6,0,.7,.14,.5,mat(0x14161a,.5));box(g,1.36,.45,0,.07,.26,1.12,mat(0x14161a,.5));box(g,-1.38,.8,0,.16,.07,1.3,mat(0x14161a,.5));box(g,-1.3,.62,-.45,.08,.22,.08,mat(0x14161a,.5));box(g,-1.3,.62,.45,.08,.22,.08,mat(0x14161a,.5));[[-.95,-.64],[.95,-.64],[-.95,.64],[.95,.64]].forEach(([wx,wz])=>{let w=cylinder(g,wx,.36,wz,.36,.36,.22,mat(0x17191c,.9),14);w.rotation.x=Math.PI/2;let hub=cylinder(g,wx,.36,wz,.15,.15,.24,mat(0xd8dce2,.35),10);hub.rotation.x=Math.PI/2});return g}
+function makeCamaro(){let g=new THREE.Group();box(g,0,.4,0,2.6,.42,1.2,mat(0xc02020,.35));box(g,.65,.55,0,.9,.16,1.08,mat(0xa81818,.35));box(g,-.3,.72,0,1.25,.3,1.06,mat(0x14161a,.3));box(g,-1.25,.55,0,.2,.3,1.1,mat(0x8f1414,.4));[[-.9,-.6],[.9,-.6],[-.9,.6],[.9,.6]].forEach(([wx,wz])=>{let w=cylinder(g,wx,.32,wz,.32,.32,.2,mat(0x17191c,.9),14);w.rotation.x=Math.PI/2});return g}
+function makeTruck(){let g=new THREE.Group();box(g,0,.78,0,2.9,.32,1.35,mat(0x8f1d1d,.5));box(g,.5,1.32,0,1.25,.85,1.3,mat(0xb02020,.4));box(g,.5,1.5,.66,.9,.5,.05,mat(0xbfe3f2,.25));box(g,-.95,1.18,0,1.5,.55,1.32,mat(0xa11d1d,.45));box(g,1.32,1.02,0,.55,.45,1.26,mat(0xb02020,.4));box(g,1.66,.62,0,.14,.3,1.32,mat(0xd8dce2,.3));[[-1.05,-.7],[1.05,-.7],[-1.05,.7],[1.05,.7]].forEach(([wx,wz])=>{let w=cylinder(g,wx,.52,wz,.52,.52,.3,mat(0x17191c,.95),16);w.rotation.x=Math.PI/2;let hub=cylinder(g,wx,.52,wz,.22,.22,.32,mat(0xd8dce2,.35),10);hub.rotation.x=Math.PI/2});return g}
+function makeMoto(bodyColor,riderShirt){let g=new THREE.Group();[[-.55],[.55]].forEach(([wx])=>{let w=cylinder(g,wx,.34,0,.34,.34,.09,mat(0x14161a,.9),14);w.rotation.x=Math.PI/2});
+ box(g,0,.52,0,1.05,.26,.3,mat(bodyColor,.35));box(g,.28,.68,0,.4,.2,.34,mat(bodyColor,.35));box(g,-.3,.66,0,.42,.12,.32,mat(0x1d1f24,.6));let fork=box(g,.58,.6,0,.07,.55,.07,mat(0xc8ced4,.3));fork.rotation.z=-.4;box(g,.68,.86,0,.3,.05,.4,mat(0x2b2f36,.5));
+ if(riderShirt){box(g,-.08,1.02,0,.42,.55,.3,mat(riderShirt));sphere(g,-.08,1.48,0,.17,skin);box(g,.18,.62,.2,.5,.16,.16,mat(0x2e3138));box(g,.18,.62,-.2,.5,.16,.16,mat(0x2e3138))}return g}
+const motoCine=[];[0xc0392b,0x2471a3].forEach((c,i)=>{let mo=makeMoto(c,i?0x2b3440:0xf39c12);mo.visible=false;scene.add(mo);motoCine.push({g:mo,pos:i?-20:-58,dir:1,lane:-1.9,speed:15})});
+function human(x,z,shirt,y=0,s=1){let g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s);scene.add(g);box(g,-.15,.32,0,.22,.64,.25,mat(0x333a42));box(g,.15,.32,0,.22,.64,.25,mat(0x333a42));let body=sphere(g,0,.95,0,.46,mat(shirt));body.scale.set(.72,1.18,.6);sphere(g,0,1.72,.02,.29,skin);let hair=sphere(g,0,1.8,-.03,.3,mat([0x4a3521,0x222222,0x8f9092,0x6e4a2f][Math.floor(R(x*3+z)*4)]));hair.scale.set(1,.62,1);sphere(g,-.1,1.74,.27,.035,dark);sphere(g,.1,1.74,.27,.035,dark);return g}
+function makeSign(text,bg){let c=document.createElement('canvas');c.width=512;c.height=128;let g2=c.getContext('2d');g2.fillStyle=bg;g2.fillRect(0,0,512,128);g2.strokeStyle='rgba(255,255,255,.85)';g2.lineWidth=6;g2.strokeRect(8,8,496,112);g2.fillStyle='#ffffff';g2.font='bold 54px "Trebuchet MS",sans-serif';g2.textAlign='center';g2.textBaseline='middle';g2.fillText(text,256,68);let t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;let m=new THREE.Mesh(new THREE.BoxGeometry(3.8,1,.14),new THREE.MeshStandardMaterial({map:t,roughness:.55}));m.castShadow=true;return m}
+// ---------- Commerces accessibles : extérieur, intérieur, Entrer/Sortir ----------
+const interactables=[];const npcs=[];let currentShop=null;const returnPos=new THREE.Vector3();
+const zoneEl=document.querySelector('#zone');let pillTimer=null;
+function showPill(text){zoneEl.textContent=text;zoneEl.classList.add('show');clearTimeout(pillTimer);pillTimer=setTimeout(()=>zoneEl.classList.remove('show'),2600)}
+function enterShop(def){returnPos.copy(player.position);currentShop=def;player.position.set(def.inX,0,def.inZ+3.2);player.rotation.y=Math.PI;showPill('📍 '+def.name);onEnterShop(def)}
+function exitShop(){let def=currentShop;currentShop=null;player.position.set(def.doorX,0,def.doorZ);player.rotation.y=def.face>0?0:Math.PI;showPill(def.city==='q'?'📍 Québec':'📍 Montréal')}
+function shopBuilding(x,z,face,bodyColor,roofColor){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);box(g,0,1.6,0,5.6,3.2,4.6,mat(bodyColor));box(g,0,3.35,0,6,.3,5,mat(roofColor));box(g,0,1.05,face*2.33,1.15,2.1,.12,mat(0x3a2e22));box(g,-1.7,1.75,face*2.33,1.15,1.05,.08,mat(0xbfe3f2,.25));box(g,1.7,1.75,face*2.33,1.15,1.05,.08,mat(0xbfe3f2,.25));box(g,0,2.5,face*2.5,3.4,.18,.7,mat(roofColor));return g}
+function room(cx,cz,floorColor,wallColor){box(scene,cx,-.06,cz,13,.12,11,mat(floorColor));box(scene,cx,1.7,cz-5.5,13,3.4,.3,mat(wallColor));box(scene,cx,1.7,cz+5.5,13,3.4,.3,mat(wallColor));box(scene,cx-6.5,1.7,cz,.3,3.4,11,mat(wallColor));box(scene,cx+6.5,1.7,cz,.3,3.4,11,mat(wallColor));box(scene,cx,1.1,cz+5.3,1.3,2.2,.14,mat(0x3a2e22));box(scene,cx,2.9,cz+5.3,2.6,.5,.14,gold)}
+function counter(cx,cz,w,color){box(scene,cx,0.55,cz,w,1.1,.8,mat(color));box(scene,cx,1.14,cz,w+.25,.09,.95,mat(0x6e4a2f))}
+function shelfUnit(x,z,ry,colors){let g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);for(let lvl=0;lvl<3;lvl++){box(g,0,.45+lvl*.75,0,3.4,.07,.7,mat(0x8a6a48));for(let i=0;i<5;i++)box(g,-1.3+i*.65,.75+lvl*.75,0,.42,.5,.45,mat(colors[Math.floor(R(x*7+z+lvl*5+i)*colors.length)]))}box(g,-1.85,1,0,.12,2,.8,mat(0x8a6a48));box(g,1.85,1,0,.12,2,.8,mat(0x8a6a48))}
+function addShop(def){let g=shopBuilding(def.x,def.z,def.face,def.body,def.roof);let sign=makeSign(def.name,def.sign);sign.position.set(def.x,2.78,def.z+def.face*2.55);if(def.face<0)sign.rotation.y=Math.PI;scene.add(sign);
+ interactables.push({x:def.doorX,z:def.doorZ,label:'Entrer : '+def.name,act:()=>enterShop(def)});
+ interactables.push({x:def.inX,z:def.inZ+4.3,label:'Sortir',act:()=>exitShop()});def.doorGroup=g;return def}
+// — Québec : Café du Vieux (intérieur z=320)
+(function(){let cz=320;room(0,cz,0xa9805a,0xf3e2c7);counter(0,cz-3.6,5.4,0x7a4a2b);let npc=human(.8,cz-4.5,0xc0392b);npcs.push(npc);
+ shelfUnit(-4.6,cz-4.6,0,[0xffffff,0xe8c87a,0xb08954]);[[-3.4,0],[.4,1.2],[3.6,-.6]].forEach(([tx,tz])=>{cylinder(scene,tx,.78,cz+tz,.58,.58,.07,mat(0x6e4a2f),14);cylinder(scene,tx,.38,cz+tz,.07,.07,.76,dark,8);box(scene,tx-.85,.25,cz+tz,.45,.5,.45,wood);box(scene,tx+.85,.25,cz+tz,.45,.5,.45,wood)});
+ sphere(scene,-5.4,.5,cz+3.4,.42,leaf);cylinder(scene,-5.4,.2,cz+3.4,.22,.28,.4,mat(0xb5654a),10);
+ addShop({name:'Café du Vieux',city:'q',x:33,z:-12.5,face:1,body:0xf0dfc0,roof:0x8a4b38,sign:'#8a4b38',doorX:33,doorZ:-9.2,inX:0,inZ:cz})})();
+// — Québec : Galerie Sav'art (intérieur z=352)
+(function(){let cz=352;room(0,cz,0xd9d2c4,0xf7f4ee);counter(3.6,cz-4.2,2.6,0x4a4a52);let npc=human(3.4,cz-4.9,0x2b3440);npcs.push(npc);
+ let arts=[0xe74c3c,0x2471a3,0xf39c12,0x27ae60,0x8e44ad,0xe67e22];
+ arts.forEach((c,i)=>{let px=-4.4+i*1.78;box(scene,px,1.95,cz-5.28,1.35,1.7,.07,mat(0x6e4a2f));box(scene,px,1.95,cz-5.22,1.15,1.5,.05,mat(c,.35))});
+ [[-6.28,cz-2],[6.28,cz-2],[-6.28,cz+1.6],[6.28,cz+1.6]].forEach(([px,pz],i)=>{box(scene,px,1.9,pz,.07,1.5,1.3,mat(0x6e4a2f));box(scene,px*.985,1.9,pz,.05,1.3,1.1,mat(arts[(i+2)%6],.35))});
+ box(scene,-1.5,.28,cz+.5,2.6,.55,.7,mat(0x9aa0a3));sphere(scene,-4.8,.45,cz+3.6,.4,leaf);
+ addShop({name:"Galerie Sav'art",city:'q',x:52,z:-12.5,face:1,body:0xf4efe4,roof:0x4a4a52,sign:'#4a4a52',doorX:52,doorZ:-9.2,inX:0,inZ:cz})})();
+// — Québec : Dépanneur (intérieur z=384)
+(function(){let cz=384;room(0,cz,0xb9c0c4,0xe8f0e4);counter(-3.4,cz-4.2,3.4,0x3f7d6b);let npc=human(-3.6,cz-4.9,0x1e8449);npcs.push(npc);
+ shelfUnit(1.8,cz-1.2,0,[0xe74c3c,0xf39c12,0x3498db,0x2ecc71,0xecf0f1]);shelfUnit(1.8,cz+2.2,0,[0xf39c12,0xe74c3c,0x9b59b6,0x3498db,0xecf0f1]);shelfUnit(-4.8,cz+.6,Math.PI/2,[0x3498db,0xecf0f1,0xe74c3c,0xf39c12]);
+ box(scene,5.2,1.15,cz-4.4,1.7,2.3,.8,mat(0xbfe3f2,.25));box(scene,5.2,1.15,cz-3.95,1.5,1.9,.06,white);
+ addShop({name:'Dépanneur du Coin',city:'q',x:40,z:16.5,face:-1,body:0xdfe9dc,roof:0x3f7d6b,sign:'#2e6b57',doorX:40,doorZ:13.2,inX:0,inZ:cz})})();
+// — Montréal : Bar Dragobert (intérieur z=416)
+(function(){let cz=416;box(scene,0,-.06,cz,13,.12,11,mat(0x24242a));for(let ix=0;ix<6;ix++)for(let iz=0;iz<5;iz++)box(scene,-2.5+ix,0.005,cz-1+iz,1,.03,1,(ix+iz)%2?mat(0xf2f2f2,.35):mat(0x141416,.35));
+ box(scene,0,1.7,cz-5.5,13,3.4,.3,mat(0x3a3f4a));box(scene,0,1.7,cz+5.5,13,3.4,.3,mat(0x3a3f4a));box(scene,-6.5,1.7,cz,.3,3.4,11,mat(0x3a3f4a));box(scene,6.5,1.7,cz,.3,3.4,11,mat(0x3a3f4a));box(scene,0,1.1,cz+5.3,1.3,2.2,.14,mat(0x3a2e22));box(scene,0,2.9,cz+5.3,2.6,.5,.14,gold);
+ counter(-1,cz-4.3,7.6,0x4a2f3a);let npc=human(-.6,cz-5,0x6c3483);npcs.push(npc);
+ for(let i=0;i<4;i++){let st=cylinder(scene,-3.6+i*1.7,.5,cz-3.3,.3,.34,.12,mat(0x8e2f4a),12);cylinder(scene,-3.6+i*1.7,.25,cz-3.3,.06,.06,.5,dark,8)}
+ [[-4.6,1.8],[4.6,1.8],[-4.6,-2.6]].forEach(([tx,tz])=>{cylinder(scene,tx,.76,cz+tz,.55,.55,.07,mat(0x5a3a2a),12);cylinder(scene,tx,.37,cz+tz,.07,.07,.74,dark,8)});
+ [[-3,0xf28e9d],[0,0x69b9d7],[3,0xffcf4f]].forEach(([lx,c])=>{sphere(scene,lx,3.1,cz-1,.17,new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.8}))});
+ addShop({name:'Bar Dragobert',city:'m',x:-30,z:17.5,face:-1,body:0x4a4258,roof:0x2c2733,sign:'#5b2a6e',doorX:-30,doorZ:14.2,inX:0,inZ:cz})})();
+// — Montréal : Garage (intérieur z=448)
+(function(){let cz=448;room(0,cz,0x8d9299,0xb9bdc2);counter(4,cz-4.3,2.8,0x5a6068);let npc=human(4.2,cz-4.95,0xd35400);npcs.push(npc);
+ function tires(x,z,n){for(let i=0;i<n;i++){let t=cylinder(scene,x,.3+i*.42,z,.58,.58,.4,mat(0x17191c,.95),16);let hub=cylinder(scene,x,.3+i*.42,z,.24,.24,.42,mat(0x9aa0a3,.5),12)}}
+ tires(-4.8,cz-3.8,4);tires(-4.8,cz-1.8,3);tires(5.4,cz+2.6,3);tires(-5.2,cz+3.4,2);
+ let car=makeCar(0xc0392b);car.position.set(-1.2,0,cz+.4);car.rotation.y=.5;scene.add(car);
+ box(scene,-5.6,.6,cz-4.9,2.2,1.2,.7,mat(0x6e4a2f));box(scene,-5.6,1.35,cz-4.9,1.6,.3,.5,mat(0xc0392b));sphere(scene,5.6,.45,cz-4.4,.35,mat(0xf39c12,.5));
+ addShop({name:'Garage Moderne',city:'m',x:-52,z:-8.5,face:1,body:0xc9ced4,roof:0x707880,sign:'#38618c',doorX:-52,doorZ:-5.2,inX:0,inZ:cz})})();
+// ---------- Voitures en circulation (aucune collision : voies séparées, boucles) ----------
+const traffic=[];
+function addCar(color,axis,fixed,pos,dir,speed,from,to){let g=makeCar(color);scene.add(g);traffic.push({g,axis,fixed,pos,dir,speed,from,to});g.rotation.y=axis==='x'?(dir>0?0:Math.PI):(dir>0?-Math.PI/2:Math.PI/2)}
+addCar(0xe74c3c,'x',-1.9,-60,1,14,-82,82);addCar(0x3498db,'x',-1.9,8,1,11.5,-82,82);addCar(0xc8912a,'x',-1.9,-18,1,12.5,-82,82);
+addCar(0x2ecc71,'x',1.9,42,-1,13,-82,82);addCar(0xecf0f1,'x',1.9,-28,-1,10.5,-82,82);
+addCar(0x9b59b6,'x',10.6,-52,1,8,-66,-15);addCar(0xe67e22,'x',13.4,-20,-1,7.5,-66,-15);
+addCar(0x1abc9c,'z',34.6,-20,1,8,-30,26);addCar(0xd35400,'z',37.4,16,-1,7,-30,26);
+addCar(0x5d6d7e,'z',-25.5,12,-1,7.5,-42,24);
+// ---------- Véhicules stationnés de la banque ----------
+(function(){let cam=makeCamaro();cam.position.set(-24.6,.06,14.4);cam.rotation.y=.3;scene.add(cam)})(); // Camaro IROC-Z rouge de Sébastian, près du Dragobert
+(function(){let tr=makeTruck();tr.position.set(21,.06,5.4);tr.rotation.y=-.12;scene.add(tr)})(); // Silverado rouge custom, bien visible à Québec
+(function(){let h=makeMoto(0x1d1f24,null);h.position.set(-34.4,0,14.2);h.rotation.y=.9;scene.add(h)})(); // cruiser noir et chrome, près du Dragobert
+(function(){let s=makeMoto(0x8e44ad,null);s.position.set(-12.6,0,13.4);s.rotation.y=-.6;scene.add(s);let neon=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),new THREE.MeshBasicMaterial({color:0xff7ad9,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false}));neon.position.set(-12.6,.55,13.4);scene.add(neon);halos.push({m:neon,op:.18,ph:3})})(); // sportive mauve et rose néon de la cascadeuse
+// ---------- Piétons ----------
+const peds=[];
+function walker(ax,az,bx,bz,shirt,speed,y=0){let g=human(ax,az,shirt,y,.95);let len=Math.hypot(bx-ax,bz-az);peds.push({g,ax,az,bx,bz,t:R(ax+az)*.8,dir:1,speed:len?speed/len:0,y});return g}
+walker(14.9,-28.5,14.9,-10,0x2471a3,1.1,1.25);walker(20,-3.2,50,-3.2,0xc0392b,1.4);walker(30,6.6,48,6.6,0x1e8449,1.25);
+walker(-50,15.8,-24,15.8,0x7d3c98,1.5);walker(-13.5,21.5,-20.5,13,0xb7950b,1.1);walker(33,27,57,27,0x2e6f8e,1.3);walker(-27.9,-14,-27.9,10,0x935116,1.35);
+// ---------- L'avatar de Roger : cheveux et barbe poivre et sel, chemise sombre ----------
+const player=(function(){let g=new THREE.Group();scene.add(g);
+ box(g,-.17,.36,0,.25,.72,.29,mat(0x23272e));box(g,.17,.36,0,.25,.72,.29,mat(0x23272e));
+ box(g,0,1.1,0,.68,.8,.37,mat(0x2b3440));box(g,-.46,1.08,0,.19,.72,.21,mat(0x2b3440));box(g,.46,1.08,0,.19,.72,.21,mat(0x2b3440));
+ sphere(g,-.46,.68,0,.09,skin);sphere(g,.46,.68,0,.09,skin);
+ sphere(g,0,1.76,0,.31,skin);let hair=sphere(g,0,1.85,-.03,.325,greyHair);hair.scale.set(1,.7,1);
+ box(g,0,1.57,.25,.37,.21,.13,greyHair); // barbe poivre et sel
+ sphere(g,-.11,1.78,.28,.036,dark);sphere(g,.11,1.78,.28,.036,dark);
+ g.scale.set(1.08,1.22,1.08);return g})();
+player.position.set(15.5,1.25,-19);player.rotation.y=Math.PI/2;camera.position.set(25.5,13,-5.5);
+// ---------- Contrôles (clavier + tactiles, repris du modèle) ----------
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if((e.key.toLowerCase()==='e'||e.key==='Enter')&&nearby)useInteract();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const joy={x:0,y:0,id:null};const joyEl=document.querySelector('#joy'),joyKnob=document.querySelector('#joyKnob');
+function joyMove(e){let r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;let m=Math.hypot(dx,dy),max=r.width/2-6;if(m>max){dx*=max/m;dy*=max/m}joyKnob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;joy.x=dx/max;joy.y=dy/max}
+function joyEnd(){joy.id=null;joy.x=0;joy.y=0;joyKnob.style.transform='translate(-50%,-50%)'}
+joyEl.addEventListener('pointerdown',e=>{joy.id=e.pointerId;try{joyEl.setPointerCapture(e.pointerId)}catch{}joyMove(e);e.preventDefault()});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)joyMove(e)});
+joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+document.querySelectorAll('#dpad .dbtn').forEach(b=>{let k=b.dataset.k;let on=e=>{keys[k]=true;b.classList.add('on');e.preventDefault()};let off=()=>{keys[k]=false;b.classList.remove('on')};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);b.addEventListener('contextmenu',e=>e.preventDefault())});
+let nearby=null;function useInteract(){if(nearby)nearby.act()}
+document.querySelector('#interact').onclick=useInteract;
+// ---------- Le véhicule et la transition cinématique entre les deux villes ----------
+const voyageCar=makeCharger();scene.add(voyageCar); // LE Charger jaune de Buddy
+const fadeEl=document.querySelector('#fade'),skipEl=document.querySelector('#skip');
+const carHome={x:15.5,z:5.8};
+const carSpot={x:15.5,z:5.8,label:'Prendre le véhicule → Montréal',act:()=>startCine('m')};
+interactables.push(carSpot);
+let cine={active:false,driving:false,td:0,dest:'m',mx:-1,id:0};
+function parkCar(city){if(city==='q'){carHome.x=15.5;carHome.z=5.8;voyageCar.position.set(15.5,.06,5.8);voyageCar.rotation.y=Math.PI;carSpot.label='Prendre le véhicule → Montréal';carSpot.act=()=>startCine('m')}else{carHome.x=-15.5;carHome.z=-5.8;voyageCar.position.set(-15.5,.06,-5.8);voyageCar.rotation.y=0;carSpot.label='Prendre le véhicule → Québec';carSpot.act=()=>startCine('q')}carSpot.x=carHome.x;carSpot.z=carHome.z}
+function startCine(dest){if(cine.active)return;cine.active=true;cine.dest=dest;cine.mx=dest==='m'?-1:1;cine.td=0;cine.driving=false;let id=++cine.id;player.visible=false;fadeEl.classList.add('on');skipEl.classList.add('show');speak('En route pour '+(dest==='m'?'Montréal':'Québec')+' !');
+ setTimeout(()=>{if(cine.id!==id||!cine.active)return;voyageCar.position.set(-cine.mx*55,.06,cine.mx<0?1.9:-1.9);voyageCar.rotation.y=cine.mx<0?Math.PI:0;motoCine.forEach((mo,mi)=>{mo.lane=cine.mx<0?-1.9:1.9;mo.dir=-cine.mx;mo.pos=mi?-20:-58;mo.g.rotation.y=mo.dir>0?0:Math.PI});cine.driving=true;fadeEl.classList.remove('on')},750)}
+function cineUpdate(dt){if(!cine.driving)return;cine.td+=dt;let c=voyageCar;c.position.x+=cine.mx*11.5*dt;let td=cine.td,cp;
+ if(td<3.5)cp=[c.position.x-cine.mx*9,4.2,c.position.z+5.5];else if(td<7)cp=[c.position.x,3.2,c.position.z+12.5];else cp=[c.position.x+cine.mx*10,7.5,c.position.z-5];
+ camera.position.lerp(new THREE.Vector3(cp[0],cp[1],cp[2]),1-Math.pow(.0005,dt));camera.lookAt(c.position.x,.8,c.position.z);
+ if(td>=9.8){cine.driving=false;let id=cine.id;fadeEl.classList.add('on');setTimeout(()=>{if(cine.id===id)finishCine()},700)}}
+function finishCine(){if(!cine.active)return;cine.active=false;cine.driving=false;parkCar(cine.dest);
+ player.position.set(carHome.x+(cine.dest==='m'?2.4:-2.4),0,carHome.z+1.3);player.rotation.y=cine.dest==='m'?-Math.PI/2:Math.PI/2;player.visible=true;
+ skipEl.classList.remove('show');fadeEl.classList.remove('on');curZone=cine.dest==='m'?'📍 Montréal':'📍 Québec';showPill(curZone);onArrive(cine.dest)}
+skipEl.onclick=()=>{if(!cine.active)return;cine.id++;cine.driving=false;fadeEl.classList.add('on');setTimeout(()=>finishCine(),350)};
+parkCar('q');
+// ---------- Objets dorés à ramasser et narration vocale qui guide le joueur ----------
+let voiceOn=true;
+function speak(text){if(!voiceOn||!('speechSynthesis'in window))return;speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(text);u.lang='fr-CA';u.rate=.98;u.pitch=1;speechSynthesis.speak(u)}
+document.querySelector('#sound').onclick=()=>{voiceOn=!voiceOn;document.querySelector('#sound').textContent=voiceOn?'🔊':'🔇';if(!voiceOn)speechSynthesis?.cancel()};
+function starMesh(){let shape=new THREE.Shape();for(let i=0;i<10;i++){let r=i%2?.24:.55;let a=i/10*Math.PI*2-Math.PI/2;let sx=Math.cos(a)*r,sy=Math.sin(a)*r;if(i===0)shape.moveTo(sx,sy);else shape.lineTo(sx,sy)}shape.closePath();let m=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.16,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:1}),new THREE.MeshStandardMaterial({color:0xffcf4f,emissive:0xffb52e,emissiveIntensity:.55,roughness:.35,metalness:.35}));m.castShadow=true;return m}
+const pickups=[];
+function addPickup(name,x,z,base,shop,announce){let m=starMesh();m.position.set(x,base+1.1,z);scene.add(m);pickups.push({name,x,z,base,shop:shop||null,announce:announce||'',mesh:m,got:false})}
+addPickup('près du Château Frontenac',19.5,-26.5,1.25);
+addPickup('sur la terrasse Dufferin',14.9,-11,1.25);
+addPickup('près de la Porte Saint-Louis',18.5,-15,1.25);
+addPickup("aux plaines d'Abraham",45,27,0);
+addPickup("dans la Galerie Sav'art",-2.5,353,0,"Galerie Sav'art","Un objet doré t'attend dans la Galerie Sav'art !");
+addPickup('au pied du Mont Royal',-42,-22,0);
+addPickup('près de la Grande Roue',-12.5,21,0);
+addPickup('près du Stade olympique',-21,-25.5,0);
+addPickup('sur le pont Jacques-Cartier',0,30,0);
+addPickup('dans le Bar Dragobert',3.5,415.5,0,'Bar Dragobert',"Un objet doré t'attend au Bar Dragobert !");
+const saveKey='gtaVII_objets_v1';let gotCount=0;
+try{let saved=JSON.parse(localStorage.getItem(saveKey)||'[]');pickups.forEach((p,i)=>{if(saved.includes(i)){p.got=true;p.mesh.visible=false;gotCount++}})}catch{}
+function savePickups(){try{localStorage.setItem(saveKey,JSON.stringify(pickups.map((p,i)=>p.got?i:-1).filter(i=>i>=0)))}catch{}}
+function currentTarget(){let best=null,bd=1e9;for(let p of pickups){if(p.got)continue;if(currentShop){if(p.shop!==currentShop.name)continue}else if(p.shop)continue;let d=Math.hypot(player.position.x-p.x,player.position.z-p.z);if(d<bd){bd=d;best=p}}return best?{p:best,d:bd}:null}
+function dirPhrase(p){let ang=Math.atan2(p.x-player.position.x,p.z-player.position.z)-player.rotation.y;while(ang>Math.PI)ang-=2*Math.PI;while(ang<-Math.PI)ang+=2*Math.PI;if(Math.abs(ang)<.5)return'Devant toi';if(ang>=2.4||ang<=-2.4)return'Fais demi-tour';return ang>0?'À ta gauche':'À ta droite'}
+let guideTimer=0,lastZone=3,lastTarget=null,welcomed=false;
+function guideSpeak(){let tg=currentTarget();if(!tg)return;let pas=Math.max(2,Math.round(tg.d*1.3));speak(dirPhrase(tg.p)+", l'objet doré est à environ "+pas+" pas.")}
+function welcome(){if(welcomed)return;welcomed=true;guideTimer=0;if(gotCount>=pickups.length){speak("Bienvenue dans GTA VII ! Tu as déjà trouvé tous les objets dorés de Québec et de Montréal. Bonne exploration !");return}let tg=currentTarget();speak("Bienvenue dans GTA VII ! Trouve les "+pickups.length+" objets dorés cachés à Québec et à Montréal."+(tg?" Un objet doré t'attend "+tg.p.name+".":""))}
+addEventListener('pointerdown',welcome);addEventListener('keydown',welcome);
+function onEnterShop(def){let p=pickups.find(p=>!p.got&&p.shop===def.name);if(p)setTimeout(()=>speak(p.announce),700)}
+function onArrive(dest){setTimeout(()=>{if(gotCount>=pickups.length)return;let tg=currentTarget();if(tg)speak("Te voilà à "+(dest==='m'?'Montréal':'Québec')+" ! Un objet doré t'attend "+tg.p.name+".")},900)}
+function updatePickups(dt,t){
+ pickups.forEach((p,i)=>{if(!p.got){p.mesh.rotation.y+=dt*1.3;p.mesh.position.y=p.base+1.1+Math.sin(t*2+i*1.3)*.12}});
+ for(let p of pickups){if(p.got)continue;let inCtx=currentShop?(p.shop===currentShop.name):!p.shop;if(!inCtx)continue;
+  if(Math.hypot(player.position.x-p.x,player.position.z-p.z)<1.35){p.got=true;p.mesh.visible=false;gotCount++;savePickups();guideTimer=0;lastTarget=null;
+   if(gotCount>=pickups.length){speak("Tu as trouvé tous les objets de Québec et de Montréal ! Bravo !");showPill('🏆 Tous les objets trouvés !')}
+   else{let nx=currentTarget();speak("Bravo ! "+gotCount+" objets sur "+pickups.length+"."+(nx?" Le prochain objet t'attend "+nx.p.name+".":""))}
+   break}}
+ if(!welcomed||cine.active)return;let tg=currentTarget();if(!tg){lastTarget=null;return}
+ if(tg.p!==lastTarget){lastTarget=tg.p;lastZone=3}
+ let zone=tg.d<6?0:tg.d<12?1:tg.d<25?2:3;guideTimer+=dt;
+ if(zone<lastZone){lastZone=zone;if(zone===0){if(guideTimer>3){speak("Tu y es presque !");guideTimer=0}}else if(guideTimer>4){guideSpeak();guideTimer=0}}
+ else if(guideTimer>=12){guideSpeak();guideTimer=0}}
+// ---------- Les figurants de la banque de Roger (aucun nom affiché : signatures visuelles seulement) ----------
+const dancers=[];let waverArm=null;
+function fig(o){let g=new THREE.Group();let skinT=mat(o.skin||0xf0c8a0);let shirtM=mat(o.shirt);if(o.shine){shirtM.metalness=.75;shirtM.roughness=.3}
+ box(g,-.16,.35,0,.24,.7,.27,mat(o.pants||0x2e3138));box(g,.16,.35,0,.24,.7,.27,mat(o.pants||0x2e3138));
+ box(g,0,1.08,0,.64,.78,.36,shirtM);box(g,-.44,1.06,0,.18,.7,.2,shirtM);
+ let armR;if(o.wave){let piv=new THREE.Group();piv.position.set(.44,1.4,0);g.add(piv);let a=box(piv,0,-.32,0,.18,.68,.2,shirtM);armR=piv;waverArm=piv}else{box(g,.44,1.06,0,.18,.7,.2,shirtM)}
+ sphere(g,-.44,.68,0,.085,skinT);sphere(g,.44,.68,0,.085,skinT);
+ sphere(g,0,1.74,0,.29,skinT);
+ if(o.hair==='long'){let hcap=sphere(g,0,1.8,-.03,.305,mat(o.hairColor||0xd9a84e));hcap.scale.set(1,.7,1);box(g,0,1.28,-.21,.52,1.02,.13,mat(o.hairColor||0xd9a84e))}
+ else if(o.hair==='ponytail'){let hcap=sphere(g,0,1.8,-.03,.3,mat(o.hairColor||0x8f9092));hcap.scale.set(1,.7,1);box(g,0,1.55,-.3,.15,.5,.15,mat(o.hairColor||0x8f9092))}
+ else if(o.hair==='wig'){let w=sphere(g,0,1.8,-.02,.35,mat(0xf2d06b));w.scale.set(1,.82,1)}
+ else if(o.hair==='cap'){let hcap=sphere(g,0,1.8,-.03,.3,mat(o.hairColor||0x222222));hcap.scale.set(1,.66,1)}
+ else if(o.hair==='hat'){cylinder(g,0,1.97,0,.36,.36,.05,mat(o.hairColor||0x6e4a2f),14);cylinder(g,0,2.08,0,.2,.22,.2,mat(o.hairColor||0x6e4a2f),12)}
+ else if(o.hair){let hcap=sphere(g,0,1.8,-.03,.3,mat(o.hairColor||0x222222));hcap.scale.set(1,.66,1)}
+ if(o.acc)o.acc(g);
+ g.scale.set(o.sx||o.s||1,o.s||1,o.sz||o.s||1);scene.add(g);return g}
+function placer(g,x,z,ry=0,y=0){g.position.set(x,y,z);g.rotation.y=ry;return g}
+function figWalker(o,ax,az,bx,bz,speed,y=0){let g=fig(o);g.position.set(ax,y,az);scene.add(g);let len=Math.hypot(bx-ax,bz-az);peds.push({g,ax,az,bx,bz,t:R(ax*3+az)*.7,dir:1,speed:len?speed/len:0,y});return g}
+// — Au Dragobert : Sébastian à la porte, la troupe sur la piste et au bar (intérieur z=416)
+placer(fig({shirt:0x14161a,pants:0x14161a,skin:0x7a4a2c,s:1.3,sx:1.45,sz:1.3,hair:'cap',hairColor:0x0c0c0e}),-27.2,14.6,-.5); // SÉBASTIAN, portier massif à la porte
+let michel=placer(fig({shirt:0xd8dce2,shine:true,pants:0x22242a,hair:'cap',hairColor:0x1a1a1a,acc:g=>{sphere(g,-.44,.66,0,.12,new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.85}))}}),1.2,417.2,.6);dancers.push({g:michel,ph:0,spin:1.4}); // MICHEL, vedette sur la piste, gant brillant main gauche
+let mymy=placer(fig({shirt:0x17171c,shine:true,pants:0x17171c,hair:'long',hairColor:0xd9a84e}),-1.7,415.6,2.6);dancers.push({g:mymy,ph:2,spin:-1.1}); // MYMY, danseuse aux longs cheveux blond miel
+let tristan=placer(fig({shirt:0xf2f2f2,pants:0x3a3f4a,hair:'cap',hairColor:0xc0392b,acc:g=>{[0,1].forEach(i=>{let ch=new THREE.Mesh(new THREE.TorusGeometry(.17-i*.03,.032,8,18),mat(0xffcf4f,.3));ch.position.set(0,1.34-i*.13,.19);ch.rotation.x=1.25;g.add(ch)})}}),3,418.3,-.8);dancers.push({g:tristan,ph:4,spin:.9}); // TRISTAN, chaînes dorées
+placer(fig({shirt:0x1e6b46,pants:0x22242a,hair:'cap',hairColor:0x2a2a2e}),-4,414.4,1.2); // ROBERTO, veston de velours vert, au bord de la piste
+placer(fig({shirt:0x14161a,pants:0x2e3138,hair:'ponytail',hairColor:0x8f9092,acc:g=>{let mic=cylinder(g,.5,.78,.16,.028,.028,.3,dark,8);mic.rotation.z=.5;sphere(g,.57,.9,.16,.06,dark)}}),-4.3,412.9,.9); // JEAN, chanteur rock au micro, près du bar
+placer(fig({shirt:0x5d6d7e,pants:0x2e3138,hair:'cap',hairColor:0x4a3521}),2.4,412.4,2.8); // RÉGENT, client au bar
+// — Rues de Montréal : Luigi, Gus, le trio hombro, le duo en blanc
+placer(fig({shirt:0xb8452e,pants:0x4a5a6a,hair:'cap',hairColor:0x3a2a1a,acc:g=>{sphere(g,0,2.14,0,.12,mat(0xd42a1e,.4));cylinder(g,0,2.27,0,.02,.02,.07,trunk,6);sphere(g,.03,2.3,0,.05,leaf)}}),-14.2,24.6,2.4); // LUIGI, pomme sur la tête, près de la Grande Roue
+placer(fig({shirt:0xc02020,pants:0xc02020,hair:'wig'}),-38.5,8.6,-1.2); // GUS, complet rouge et perruque blonde, au centre-ville
+[-1.1,0,1.1].forEach((off,i)=>placer(fig({shirt:[0xd9c491,0xc9b083,0xe3d0a4][i],pants:0x5a4632,hair:'hat',hairColor:0x8a6a3a}),-20.5+off,20.8,2.9)); // LE TRIO HOMBRO, chapeaux à larges bords, au Vieux-Port
+figWalker({shirt:0xffffff,pants:0xffffff,hair:'cap',hairColor:0xe8e8e8},-52,15.8,-26,15.8,1.15);figWalker({shirt:0xf4f4f4,pants:0xffffff,hair:'long',hairColor:0x3a2a1a},-50.5,16.6,-24.5,16.6,1.15); // LE DUO EN BLANC, côte à côte
+// — Clients et passants des deux villes et des commerces
+placer(fig({shirt:0x2471a3,pants:0x3a3f4a,hair:'cap',hairColor:0x5a4632}),-2.9,321.6,2.2); // RAYMOND, client au Café du Vieux
+placer(fig({shirt:0x1abc9c,pants:0xe8e2d2,hair:'long',hairColor:0x6e3a1a}),.6,350.2,3.14); // AMELIA, visiteuse à la Galerie Sav'art, face aux tableaux
+placer(fig({shirt:0x14161a,pants:0x2e3138,hair:'cap',hairColor:0x222222}),3.4,382.8,-1.4); // TONY, client au Dépanneur du Coin
+placer(fig({shirt:0x7d3c98,pants:0x2e3138,s:1.26,hair:'cap',hairColor:0x2a2a2e}),1.6,446.2,-2.6); // LE GRAND, client costaud au Garage Moderne
+placer(fig({shirt:0xd35400,pants:0x2e3138,s:1.12,sx:1.2,hair:'cap',hairColor:0x1a1a1a}),-49.3,-4.6,.8); // RUCKUS, près de la porte du garage
+placer(fig({shirt:0xe74c3c,pants:0x5a4632,hair:'hat',hairColor:0x6e4a2f}),-18.4,-4.1,1.1); // TEXAS, chapeau de cowboy, au point d'arrivée de Montréal
+placer(fig({shirt:0xf28e9d,pants:0x3a4a5a,hair:'long',hairColor:0x8a5a2a}),17.7,7.7,-2.2); // SONIA, au point de départ de Québec
+placer(fig({shirt:0xe74c3c,pants:0x2e3138,hair:'cap',hairColor:0xffffff,wave:true}),10.6,5.9,-1.5); // LA, casquette blanche : il fait signe au passage de la voiture
+figWalker({shirt:0x8e44ad,pants:0x2e3138,hair:'long',hairColor:0x222222},22,-3.2,48,-3.2,1.3); // MARTHY, passante à Québec
+figWalker({shirt:0xf39c12,pants:0xe8e2d2,hair:'long',hairColor:0xd9a84e},-27.9,-12,-27.9,8,1.25); // EMMA LOUISE, passante à Montréal
+placer(fig({shirt:0x2e6f8e,pants:0x2e3138,hair:'cap',hairColor:0x4a3521}),36.6,-9.4,2.8); // RICK, devant le Café du Vieux
+// ---------- Boucle de jeu ----------
+const clock=new THREE.Clock();const v=new THREE.Vector3();let curZone='';
+showPill('📍 Québec');
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);let t=clock.elapsedTime;
+ let dx=0,dz=0;if(keys.w||keys.arrowup)dz-=1;if(keys.s||keys.arrowdown)dz+=1;if(keys.a||keys.arrowleft)dx-=1;if(keys.d||keys.arrowright)dx+=1;dx+=joy.x;dz+=joy.y;
+ if(cine.active){dx=0;dz=0} // contrôles verrouillés pendant la cinématique
+ let moving=!!(dx||dz),ox=player.position.x,oz=player.position.z;
+ if(moving){v.set(dx,0,dz).normalize();player.position.x+=v.x*dt*7;player.position.z+=v.z*dt*7;player.rotation.y=Math.atan2(v.x,v.z);
+  if(currentShop){player.position.x=THREE.MathUtils.clamp(player.position.x,currentShop.inX-5.4,currentShop.inX+5.4);player.position.z=THREE.MathUtils.clamp(player.position.z,currentShop.inZ-4.4,currentShop.inZ+4.6)}
+  else{player.position.x=THREE.MathUtils.clamp(player.position.x,-80,80);player.position.z=THREE.MathUtils.clamp(player.position.z,-56,56);
+   let px=player.position.x,pz=player.position.z;
+   let inWater=Math.abs(px)<9.6&&!(Math.abs(pz)<5.2)&&!(Math.abs(pz-30)<4.8);
+   let blocked=inWater||Math.hypot(px+54,pz+32)<13.5||Math.hypot(px-24.5,pz+21)<5.6||Math.hypot(px+16.5,pz-17)<3.6;
+   if(blocked){player.position.x=ox;player.position.z=oz}}}
+ let gy=currentShop?0:groundY(player.position.x,player.position.z);
+ player.position.y+= ((gy+(moving?.05+Math.abs(Math.sin(t*11))*.07:0))-player.position.y)*Math.min(1,dt*10);
+ // interaction la plus proche
+ let nearest=null,dist=99;for(let o of interactables){let d=Math.hypot(player.position.x-o.x,player.position.z-o.z);if(d<dist){dist=d;nearest=o}}
+ nearby=(!cine.active&&dist<3.4)?nearest:null;let btn=document.querySelector('#interact');btn.classList.toggle('show',!!nearby);if(nearby)btn.textContent=nearby.label;
+ // indicateur de zone
+ if(!currentShop&&!cine.active){let z=player.position.x>9.6?'📍 Québec':(player.position.x<-9.6?'📍 Montréal':'');if(z&&z!==curZone){curZone=z;showPill(z)}else if(!z)curZone=''}
+ // voitures
+ for(let c of traffic){let hold=cine.driving&&c.axis==='x'&&Math.abs(c.fixed-voyageCar.position.z)<.6&&Math.abs(c.pos-voyageCar.position.x)<8;if(!hold)c.pos+=c.dir*c.speed*dt;if(c.pos>c.to)c.pos=c.from;if(c.pos<c.from)c.pos=c.to;if(c.axis==='x'){c.g.position.set(c.pos,.06,c.fixed)}else{c.g.position.set(c.fixed,.06,c.pos)}}
+ // piétons et personnages des commerces
+ for(let p of peds){p.t+=p.dir*p.speed*dt;if(p.t>1){p.t=1;p.dir=-1}if(p.t<0){p.t=0;p.dir=1}let x=p.ax+(p.bx-p.ax)*p.t,z=p.az+(p.bz-p.az)*p.t;p.g.position.set(x,p.y+Math.abs(Math.sin(t*9+p.ax))*.05,z);p.g.rotation.y=Math.atan2((p.bx-p.ax)*p.dir,(p.bz-p.az)*p.dir)}
+ npcs.forEach((n,i)=>{n.rotation.y=Math.sin(t*.8+i*1.7)*.35;n.position.y=Math.sin(t*2+i)*.02});
+ updatePickups(dt,t);
+ wheel.rotation.z-=dt*.3; // la Grande Roue tourne lentement
+ halos.forEach(h=>{h.m.material.opacity=h.op*(.75+.25*Math.sin(t*1.4+h.ph))});
+ sparkles.forEach(s=>{s.m.scale.setScalar(.7+.5*Math.sin(t*2.6+s.ph))});
+ trails.forEach(tm=>{tm.material.opacity+=((cine.driving?.4:0)-tm.material.opacity)*Math.min(1,dt*3)});
+ dancers.forEach(d=>{d.g.position.y=Math.abs(Math.sin(t*5+d.ph))*.13;d.g.rotation.y+=dt*d.spin});
+ if(waverArm)waverArm.rotation.z=cine.active?-2.1+Math.sin(t*9)*.45:-.05;
+ motoCine.forEach(mo=>{if(cine.active){mo.g.visible=true;mo.pos+=mo.dir*15*dt;if(mo.pos>75)mo.pos=-75;if(mo.pos<-75)mo.pos=75;mo.g.position.set(mo.pos,.06,mo.lane)}else mo.g.visible=false});
+ if(cine.active)cineUpdate(dt);
+ if(!cine.active){camera.position.lerp(new THREE.Vector3(player.position.x+10,12.5,player.position.z+13.5),1-Math.pow(.001,dt));camera.lookAt(player.position.x,1.2,player.position.z)}
+ sun.position.set(player.position.x-14,24,player.position.z+10);sun.target.position.set(player.position.x,0,player.position.z);
+ renderer.render(scene,camera)}
+animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
