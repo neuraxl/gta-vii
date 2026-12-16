@@ -1,8 +1,10 @@
 # 🚗 GTA VII — Québec • Montréal
 
-Un jeu 3D style GTA, créé par **Roger Savard** : explore librement **Québec** et **Montréal** avec l'avatar de Roger — cheveux et barbe poivre et sel, chemise sombre — reliées par une autoroute qui traverse le **fleuve Saint-Laurent**. Des voitures circulent, des piétons se promènent, et tu peux même **entrer dans les commerces** !
+Un jeu 3D style GTA, créé par **Roger Savard** : explore librement **Québec** et **Montréal** dans la peau de **Buddy**, le héros de ses capsules HIGHWAY RUN, reliées par une autoroute qui traverse le **fleuve Saint-Laurent**. Des voitures circulent, des piétons se promènent, et tu peux même **entrer dans les commerces** !
 
 Tu y croiseras les figurants de l'univers de Roger — **Sébastian** le portier, **Michel** et sa troupe sur la piste du Dragobert, **Luigi** et sa pomme, **Gus** en complet rouge… — et les véhicules de sa banque : le **Charger jaune de Buddy**, la **Camaro IROC-Z rouge**, le **Silverado custom** et les motos. Le tout dans un décor urbain baigné d'une lumière de fin de journée… avec une touche d'énergie cosmique, pour les yeux attentifs.
+
+**Les personnages du jeu sont les vrais avatars 3D style GTA tirés de la banque d'images de Roger** — les mêmes visages que dans ses capsules vidéo (la troupe de Master Groove au Dragobert, les figurants des poursuites de Buddy) — détourés et intégrés au monde 3D.
 
 🎮 **Jouer :** https://neuraxl.github.io/gta-vii/
 
