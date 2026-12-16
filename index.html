@@ -231,15 +231,12 @@ const peds=[];
 function walker(ax,az,bx,bz,shirt,speed,y=0){let g=human(ax,az,shirt,y,.95);let len=Math.hypot(bx-ax,bz-az);peds.push({g,ax,az,bx,bz,t:R(ax+az)*.8,dir:1,speed:len?speed/len:0,y});return g}
 walker(14.9,-28.5,14.9,-10,0x2471a3,1.1,1.25);walker(20,-3.2,50,-3.2,0xc0392b,1.4);walker(30,6.6,48,6.6,0x1e8449,1.25);
 walker(-50,15.8,-24,15.8,0x7d3c98,1.5);walker(-13.5,21.5,-20.5,13,0xb7950b,1.1);walker(33,27,57,27,0x2e6f8e,1.3);walker(-27.9,-14,-27.9,10,0x935116,1.35);
-// ---------- L'avatar de Roger : cheveux et barbe poivre et sel, chemise sombre ----------
+// ---------- V2 : le joueur, c'est Buddy — le vrai avatar des capsules HIGHWAY RUN, détouré, en sprite ----------
 const player=(function(){let g=new THREE.Group();scene.add(g);
- box(g,-.17,.36,0,.25,.72,.29,mat(0x23272e));box(g,.17,.36,0,.25,.72,.29,mat(0x23272e));
- box(g,0,1.1,0,.68,.8,.37,mat(0x2b3440));box(g,-.46,1.08,0,.19,.72,.21,mat(0x2b3440));box(g,.46,1.08,0,.19,.72,.21,mat(0x2b3440));
- sphere(g,-.46,.68,0,.09,skin);sphere(g,.46,.68,0,.09,skin);
- sphere(g,0,1.76,0,.31,skin);let hair=sphere(g,0,1.85,-.03,.325,greyHair);hair.scale.set(1,.7,1);
- box(g,0,1.57,.25,.37,.21,.13,greyHair); // barbe poivre et sel
- sphere(g,-.11,1.78,.28,.036,dark);sphere(g,.11,1.78,.28,.036,dark);
- g.scale.set(1.08,1.22,1.08);return g})();
+ let sh=new THREE.Mesh(new THREE.CircleGeometry(.45,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.02;g.add(sh);
+ let sm=new THREE.SpriteMaterial({alphaTest:.12});let sp=new THREE.Sprite(sm);sp.center.set(.5,0);sp.scale.set(1,2.45,1);g.add(sp);g.userData.sprite=sp;
+ new THREE.TextureLoader().load('assets/buddy.png',tx=>{tx.colorSpace=THREE.SRGBColorSpace;sp.scale.set(2.45*tx.image.width/tx.image.height,2.45,1);sm.map=tx;sm.needsUpdate=true});
+ return g})();
 player.position.set(15.5,1.25,-19);player.rotation.y=Math.PI/2;camera.position.set(25.5,13,-5.5);
 // ---------- Contrôles (clavier + tactiles, repris du modèle) ----------
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if((e.key.toLowerCase()==='e'||e.key==='Enter')&&nearby)useInteract();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
@@ -313,7 +310,14 @@ function updatePickups(dt,t){
  else if(guideTimer>=12){guideSpeak();guideTimer=0}}
 // ---------- Les figurants de la banque de Roger (aucun nom affiché : signatures visuelles seulement) ----------
 const dancers=[];let waverArm=null;
-function fig(o){let g=new THREE.Group();let skinT=mat(o.skin||0xf0c8a0);let shirtM=mat(o.shirt);if(o.shine){shirtM.metalness=.75;shirtM.roughness=.3}
+// ---------- V2 : les vrais avatars de la banque de Roger, détourés (rembg), intégrés en sprites ----------
+const texLoader=new THREE.TextureLoader();let laSprite=null;
+function spriteFig(file,h){let g=new THREE.Group();
+ let sh=new THREE.Mesh(new THREE.CircleGeometry(.42,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.26,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.02;g.add(sh);
+ let sm=new THREE.SpriteMaterial({alphaTest:.12});let sp=new THREE.Sprite(sm);sp.center.set(.5,0);sp.scale.set(h*.55,h,1);g.add(sp);g.userData.sprite=sp;
+ texLoader.load('assets/'+file,tx=>{tx.colorSpace=THREE.SRGBColorSpace;sp.scale.set(h*tx.image.width/tx.image.height,h,1);sm.map=tx;sm.needsUpdate=true});
+ scene.add(g);return g}
+function fig(o){if(o.img)return spriteFig(o.img,2.05*(o.s||1));let g=new THREE.Group();let skinT=mat(o.skin||0xf0c8a0);let shirtM=mat(o.shirt);if(o.shine){shirtM.metalness=.75;shirtM.roughness=.3}
  box(g,-.16,.35,0,.24,.7,.27,mat(o.pants||0x2e3138));box(g,.16,.35,0,.24,.7,.27,mat(o.pants||0x2e3138));
  box(g,0,1.08,0,.64,.78,.36,shirtM);box(g,-.44,1.06,0,.18,.7,.2,shirtM);
  let armR;if(o.wave){let piv=new THREE.Group();piv.position.set(.44,1.4,0);g.add(piv);let a=box(piv,0,-.32,0,.18,.68,.2,shirtM);armR=piv;waverArm=piv}else{box(g,.44,1.06,0,.18,.7,.2,shirtM)}
@@ -330,30 +334,30 @@ function fig(o){let g=new THREE.Group();let skinT=mat(o.skin||0xf0c8a0);let shir
 function placer(g,x,z,ry=0,y=0){g.position.set(x,y,z);g.rotation.y=ry;return g}
 function figWalker(o,ax,az,bx,bz,speed,y=0){let g=fig(o);g.position.set(ax,y,az);scene.add(g);let len=Math.hypot(bx-ax,bz-az);peds.push({g,ax,az,bx,bz,t:R(ax*3+az)*.7,dir:1,speed:len?speed/len:0,y});return g}
 // — Au Dragobert : Sébastian à la porte, la troupe sur la piste et au bar (intérieur z=416)
-placer(fig({shirt:0x14161a,pants:0x14161a,skin:0x7a4a2c,s:1.3,sx:1.45,sz:1.3,hair:'cap',hairColor:0x0c0c0e}),-27.2,14.6,-.5); // SÉBASTIAN, portier massif à la porte
-let michel=placer(fig({shirt:0xd8dce2,shine:true,pants:0x22242a,hair:'cap',hairColor:0x1a1a1a,acc:g=>{sphere(g,-.44,.66,0,.12,new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.85}))}}),1.2,417.2,.6);dancers.push({g:michel,ph:0,spin:1.4}); // MICHEL, vedette sur la piste, gant brillant main gauche
-let mymy=placer(fig({shirt:0x17171c,shine:true,pants:0x17171c,hair:'long',hairColor:0xd9a84e}),-1.7,415.6,2.6);dancers.push({g:mymy,ph:2,spin:-1.1}); // MYMY, danseuse aux longs cheveux blond miel
-let tristan=placer(fig({shirt:0xf2f2f2,pants:0x3a3f4a,hair:'cap',hairColor:0xc0392b,acc:g=>{[0,1].forEach(i=>{let ch=new THREE.Mesh(new THREE.TorusGeometry(.17-i*.03,.032,8,18),mat(0xffcf4f,.3));ch.position.set(0,1.34-i*.13,.19);ch.rotation.x=1.25;g.add(ch)})}}),3,418.3,-.8);dancers.push({g:tristan,ph:4,spin:.9}); // TRISTAN, chaînes dorées
-placer(fig({shirt:0x1e6b46,pants:0x22242a,hair:'cap',hairColor:0x2a2a2e}),-4,414.4,1.2); // ROBERTO, veston de velours vert, au bord de la piste
-placer(fig({shirt:0x14161a,pants:0x2e3138,hair:'ponytail',hairColor:0x8f9092,acc:g=>{let mic=cylinder(g,.5,.78,.16,.028,.028,.3,dark,8);mic.rotation.z=.5;sphere(g,.57,.9,.16,.06,dark)}}),-4.3,412.9,.9); // JEAN, chanteur rock au micro, près du bar
-placer(fig({shirt:0x5d6d7e,pants:0x2e3138,hair:'cap',hairColor:0x4a3521}),2.4,412.4,2.8); // RÉGENT, client au bar
+placer(fig({img:'sebastian.png',shirt:0x14161a,pants:0x14161a,skin:0x7a4a2c,s:1.3,sx:1.45,sz:1.3,hair:'cap',hairColor:0x0c0c0e}),-27.2,14.6,-.5); // SÉBASTIAN, portier massif à la porte
+let michel=placer(fig({img:'michel.png',shirt:0xd8dce2,shine:true,pants:0x22242a,hair:'cap',hairColor:0x1a1a1a,acc:g=>{sphere(g,-.44,.66,0,.12,new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.85}))}}),1.2,417.2,.6);dancers.push({g:michel,ph:0,spin:1.4}); // MICHEL, vedette sur la piste, gant brillant main gauche
+let mymy=placer(fig({img:'mymy.png',shirt:0x17171c,shine:true,pants:0x17171c,hair:'long',hairColor:0xd9a84e}),-1.7,415.6,2.6);dancers.push({g:mymy,ph:2,spin:-1.1}); // MYMY, danseuse aux longs cheveux blond miel
+let tristan=placer(fig({img:'tristan.png',shirt:0xf2f2f2,pants:0x3a3f4a,hair:'cap',hairColor:0xc0392b,acc:g=>{[0,1].forEach(i=>{let ch=new THREE.Mesh(new THREE.TorusGeometry(.17-i*.03,.032,8,18),mat(0xffcf4f,.3));ch.position.set(0,1.34-i*.13,.19);ch.rotation.x=1.25;g.add(ch)})}}),3,418.3,-.8);dancers.push({g:tristan,ph:4,spin:.9}); // TRISTAN, chaînes dorées
+placer(fig({img:'roberto.png',shirt:0x1e6b46,pants:0x22242a,hair:'cap',hairColor:0x2a2a2e}),-4,414.4,1.2); // ROBERTO, veston de velours vert, au bord de la piste
+placer(fig({img:'jean.png',shirt:0x14161a,pants:0x2e3138,hair:'ponytail',hairColor:0x8f9092,acc:g=>{let mic=cylinder(g,.5,.78,.16,.028,.028,.3,dark,8);mic.rotation.z=.5;sphere(g,.57,.9,.16,.06,dark)}}),-4.3,412.9,.9); // JEAN, chanteur rock au micro, près du bar
+placer(fig({img:'regent.png',shirt:0x5d6d7e,pants:0x2e3138,hair:'cap',hairColor:0x4a3521}),2.4,412.4,2.8); // RÉGENT, client au bar
 // — Rues de Montréal : Luigi, Gus, le trio hombro, le duo en blanc
-placer(fig({shirt:0xb8452e,pants:0x4a5a6a,hair:'cap',hairColor:0x3a2a1a,acc:g=>{sphere(g,0,2.14,0,.12,mat(0xd42a1e,.4));cylinder(g,0,2.27,0,.02,.02,.07,trunk,6);sphere(g,.03,2.3,0,.05,leaf)}}),-14.2,24.6,2.4); // LUIGI, pomme sur la tête, près de la Grande Roue
-placer(fig({shirt:0xc02020,pants:0xc02020,hair:'wig'}),-38.5,8.6,-1.2); // GUS, complet rouge et perruque blonde, au centre-ville
-[-1.1,0,1.1].forEach((off,i)=>placer(fig({shirt:[0xd9c491,0xc9b083,0xe3d0a4][i],pants:0x5a4632,hair:'hat',hairColor:0x8a6a3a}),-20.5+off,20.8,2.9)); // LE TRIO HOMBRO, chapeaux à larges bords, au Vieux-Port
-figWalker({shirt:0xffffff,pants:0xffffff,hair:'cap',hairColor:0xe8e8e8},-52,15.8,-26,15.8,1.15);figWalker({shirt:0xf4f4f4,pants:0xffffff,hair:'long',hairColor:0x3a2a1a},-50.5,16.6,-24.5,16.6,1.15); // LE DUO EN BLANC, côte à côte
+placer(fig({img:'luigi.png',shirt:0xb8452e,pants:0x4a5a6a,hair:'cap',hairColor:0x3a2a1a,acc:g=>{sphere(g,0,2.14,0,.12,mat(0xd42a1e,.4));cylinder(g,0,2.27,0,.02,.02,.07,trunk,6);sphere(g,.03,2.3,0,.05,leaf)}}),-14.2,24.6,2.4); // LUIGI, pomme sur la tête, près de la Grande Roue
+placer(fig({img:'gus.png',shirt:0xc02020,pants:0xc02020,hair:'wig'}),-38.5,8.6,-1.2); // GUS, complet rouge et perruque blonde, au centre-ville
+placer(fig({img:'trio.png'}),-20.5,20.8,2.9); // LE TRIO HOMBRO, un seul sprite de groupe détouré de la photo de la banque, au Vieux-Port
+figWalker({img:'duo-barbu.png',shirt:0xffffff,pants:0xffffff,hair:'cap',hairColor:0xe8e8e8},-52,15.8,-26,15.8,1.15);figWalker({img:'duo-jeune.png',shirt:0xf4f4f4,pants:0xffffff,hair:'long',hairColor:0x3a2a1a},-50.5,16.6,-24.5,16.6,1.15); // LE DUO EN BLANC, côte à côte
 // — Clients et passants des deux villes et des commerces
-placer(fig({shirt:0x2471a3,pants:0x3a3f4a,hair:'cap',hairColor:0x5a4632}),-2.9,321.6,2.2); // RAYMOND, client au Café du Vieux
-placer(fig({shirt:0x1abc9c,pants:0xe8e2d2,hair:'long',hairColor:0x6e3a1a}),.6,350.2,3.14); // AMELIA, visiteuse à la Galerie Sav'art, face aux tableaux
-placer(fig({shirt:0x14161a,pants:0x2e3138,hair:'cap',hairColor:0x222222}),3.4,382.8,-1.4); // TONY, client au Dépanneur du Coin
-placer(fig({shirt:0x7d3c98,pants:0x2e3138,s:1.26,hair:'cap',hairColor:0x2a2a2e}),1.6,446.2,-2.6); // LE GRAND, client costaud au Garage Moderne
-placer(fig({shirt:0xd35400,pants:0x2e3138,s:1.12,sx:1.2,hair:'cap',hairColor:0x1a1a1a}),-49.3,-4.6,.8); // RUCKUS, près de la porte du garage
-placer(fig({shirt:0xe74c3c,pants:0x5a4632,hair:'hat',hairColor:0x6e4a2f}),-18.4,-4.1,1.1); // TEXAS, chapeau de cowboy, au point d'arrivée de Montréal
-placer(fig({shirt:0xf28e9d,pants:0x3a4a5a,hair:'long',hairColor:0x8a5a2a}),17.7,7.7,-2.2); // SONIA, au point de départ de Québec
-placer(fig({shirt:0xe74c3c,pants:0x2e3138,hair:'cap',hairColor:0xffffff,wave:true}),10.6,5.9,-1.5); // LA, casquette blanche : il fait signe au passage de la voiture
-figWalker({shirt:0x8e44ad,pants:0x2e3138,hair:'long',hairColor:0x222222},22,-3.2,48,-3.2,1.3); // MARTHY, passante à Québec
-figWalker({shirt:0xf39c12,pants:0xe8e2d2,hair:'long',hairColor:0xd9a84e},-27.9,-12,-27.9,8,1.25); // EMMA LOUISE, passante à Montréal
-placer(fig({shirt:0x2e6f8e,pants:0x2e3138,hair:'cap',hairColor:0x4a3521}),36.6,-9.4,2.8); // RICK, devant le Café du Vieux
+placer(fig({img:'raymond.png',shirt:0x2471a3,pants:0x3a3f4a,hair:'cap',hairColor:0x5a4632}),-2.9,321.6,2.2); // RAYMOND, client au Café du Vieux
+placer(fig({img:'amelia.png',shirt:0x1abc9c,pants:0xe8e2d2,hair:'long',hairColor:0x6e3a1a}),.6,350.2,3.14); // AMELIA, visiteuse à la Galerie Sav'art, face aux tableaux
+placer(fig({img:'tony.png',shirt:0x14161a,pants:0x2e3138,hair:'cap',hairColor:0x222222}),3.4,382.8,-1.4); // TONY, client au Dépanneur du Coin
+placer(fig({img:'legrand.png',shirt:0x7d3c98,pants:0x2e3138,s:1.26,hair:'cap',hairColor:0x2a2a2e}),1.6,446.2,-2.6); // LE GRAND, client costaud au Garage Moderne
+placer(fig({img:'ruckus.png',shirt:0xd35400,pants:0x2e3138,s:1.12,sx:1.2,hair:'cap',hairColor:0x1a1a1a}),-49.3,-4.6,.8); // RUCKUS, près de la porte du garage
+placer(fig({img:'texas.png',shirt:0xe74c3c,pants:0x5a4632,hair:'hat',hairColor:0x6e4a2f}),-18.4,-4.1,1.1); // TEXAS, chapeau de cowboy, au point d'arrivée de Montréal
+placer(fig({img:'sonia.png',shirt:0xf28e9d,pants:0x3a4a5a,hair:'long',hairColor:0x8a5a2a}),17.7,7.7,-2.2); // SONIA, au point de départ de Québec
+let laFig=placer(fig({img:'la.png',shirt:0xe74c3c,pants:0x2e3138,hair:'cap',hairColor:0xffffff,wave:true}),10.6,5.9,-1.5);laSprite=laFig.userData.sprite; // LA : il fait signe au passage de la voiture (balancement du sprite pendant la cinématique)
+figWalker({shirt:0x8e44ad,pants:0x2e3138,hair:'long',hairColor:0x222222},22,-3.2,48,-3.2,1.3); // MARTHY, passante à Québec — V2 : reste en formes 3D (la photo source de la banque lui coupe les jambes ; détourage essayé deux fois, rejeté)
+figWalker({img:'emma.png',shirt:0xf39c12,pants:0xe8e2d2,hair:'long',hairColor:0xd9a84e},-27.9,-12,-27.9,8,1.25); // EMMA LOUISE, passante à Montréal
+placer(fig({img:'rick.png',shirt:0x2e6f8e,pants:0x2e3138,hair:'cap',hairColor:0x4a3521}),36.6,-9.4,2.8); // RICK, devant le Café du Vieux
 // ---------- Boucle de jeu ----------
 const clock=new THREE.Clock();const v=new THREE.Vector3();let curZone='';
 showPill('📍 Québec');
@@ -370,6 +374,7 @@ function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta
    if(blocked){player.position.x=ox;player.position.z=oz}}}
  let gy=currentShop?0:groundY(player.position.x,player.position.z);
  player.position.y+= ((gy+(moving?.05+Math.abs(Math.sin(t*11))*.07:0))-player.position.y)*Math.min(1,dt*10);
+ if(player.userData.sprite){let pm=player.userData.sprite.material;pm.rotation+=((moving?Math.sin(t*11)*.05:0)-pm.rotation)*Math.min(1,dt*10)} // V2 : léger balancement du sprite de Buddy en marchant
  // interaction la plus proche
  let nearest=null,dist=99;for(let o of interactables){let d=Math.hypot(player.position.x-o.x,player.position.z-o.z);if(d<dist){dist=d;nearest=o}}
  nearby=(!cine.active&&dist<3.4)?nearest:null;let btn=document.querySelector('#interact');btn.classList.toggle('show',!!nearby);if(nearby)btn.textContent=nearby.label;
@@ -385,8 +390,9 @@ function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta
  halos.forEach(h=>{h.m.material.opacity=h.op*(.75+.25*Math.sin(t*1.4+h.ph))});
  sparkles.forEach(s=>{s.m.scale.setScalar(.7+.5*Math.sin(t*2.6+s.ph))});
  trails.forEach(tm=>{tm.material.opacity+=((cine.driving?.4:0)-tm.material.opacity)*Math.min(1,dt*3)});
- dancers.forEach(d=>{d.g.position.y=Math.abs(Math.sin(t*5+d.ph))*.13;d.g.rotation.y+=dt*d.spin});
+ dancers.forEach(d=>{d.g.position.y=Math.abs(Math.sin(t*5+d.ph))*.13;d.g.rotation.y+=dt*d.spin;if(d.g.userData.sprite)d.g.userData.sprite.material.rotation=Math.sin(t*3+d.ph)*.07}); // V2 : les sprites danseurs se balancent
  if(waverArm)waverArm.rotation.z=cine.active?-2.1+Math.sin(t*9)*.45:-.05;
+ if(laSprite)laSprite.material.rotation=cine.active?Math.sin(t*9)*.16:0; // V2 : LA fait signe pendant la cinématique (balancement du sprite)
  motoCine.forEach(mo=>{if(cine.active){mo.g.visible=true;mo.pos+=mo.dir*15*dt;if(mo.pos>75)mo.pos=-75;if(mo.pos<-75)mo.pos=75;mo.g.position.set(mo.pos,.06,mo.lane)}else mo.g.visible=false});
  if(cine.active)cineUpdate(dt);
  if(!cine.active){camera.position.lerp(new THREE.Vector3(player.position.x+10,12.5,player.position.z+13.5),1-Math.pow(.001,dt));camera.lookAt(player.position.x,1.2,player.position.z)}
